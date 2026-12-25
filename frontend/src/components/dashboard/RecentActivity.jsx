@@ -1,89 +1,83 @@
-import { Activity } from 'lucide-react'
-
-// Static demonstration records (not fetched from an API or database).
-const DEMO_ACTIVITIES = [
-  {
-    id: 'act-1',
-    workload: 'Customer Support Chatbot',
-    model: 'GPT-4o mini',
-    tokens: '620K tokens',
-    cost: '$142.30',
-    status: 'Sample',
-    updatedAt: 'Dec 24',
-  },
-  {
-    id: 'act-2',
-    workload: 'Document Summarizer',
-    model: 'Claude 3.5 Sonnet',
-    tokens: '480K tokens',
-    cost: '$318.90',
-    status: 'Sample',
-    updatedAt: 'Dec 22',
-  },
-  {
-    id: 'act-3',
-    workload: 'Code Review Assistant',
-    model: 'GPT-4o',
-    tokens: '510K tokens',
-    cost: '$485.00',
-    status: 'Sample',
-    updatedAt: 'Dec 20',
-  },
-  {
-    id: 'act-4',
-    workload: 'Search Query Classifier',
-    model: 'Gemini 2.0 Flash',
-    tokens: '340K tokens',
-    cost: '$64.20',
-    status: 'Sample',
-    updatedAt: 'Dec 18',
-  },
-]
+const STATUS_STYLES = {
+  Completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  'Rate Limited': 'bg-rose-50 text-rose-700 border-rose-200',
+}
 
 /**
- * Displays a compact list of recent workload estimates using static sample data.
+ * Responsive recent activity table displaying static demonstration records.
  */
-function RecentActivity() {
+function RecentActivity({ activities }) {
   return (
-    <section className="flex flex-col rounded-xl border border-slate-200 bg-white shadow-xs">
-      <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-        <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-slate-400" />
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+      <div className="flex flex-col gap-2 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
           <h2 className="text-base font-semibold text-slate-900">
             Recent Activity
           </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Sample API request log showing token usage and estimated costs
+          </p>
         </div>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-          Demo entries
+        <span className="w-fit rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+          Demonstration data
         </span>
       </div>
 
-      <ul className="divide-y divide-slate-100">
-        {DEMO_ACTIVITIES.map((entry) => (
-          <li
-            key={entry.id}
-            className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50"
-          >
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-900">
-                {entry.workload}
-              </p>
-              <p className="mt-0.5 truncate text-xs text-slate-500">
-                {entry.model} &middot; {entry.tokens}
-              </p>
-            </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <th className="px-5 py-3 sm:px-6">Request ID</th>
+              <th className="px-5 py-3">Model Name</th>
+              <th className="px-5 py-3 text-right">Input Tokens</th>
+              <th className="px-5 py-3 text-right">Output Tokens</th>
+              <th className="px-5 py-3 text-right">Estimated Cost</th>
+              <th className="px-5 py-3 text-right sm:px-6">Status</th>
+            </tr>
+          </thead>
 
-            <div className="shrink-0 text-right">
-              <p className="text-sm font-semibold text-slate-900">{entry.cost}</p>
-              <p className="mt-0.5 text-xs text-slate-400">{entry.updatedAt}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+          <tbody className="divide-y divide-slate-100">
+            {activities.map((entry) => (
+              <tr
+                key={entry.id}
+                className="transition-colors hover:bg-slate-50/80"
+              >
+                <td className="px-5 py-3.5 font-mono text-xs font-medium text-slate-700 sm:px-6">
+                  {entry.id}
+                </td>
+                <td className="px-5 py-3.5 font-medium text-slate-900">
+                  {entry.model}
+                </td>
+                <td className="px-5 py-3.5 text-right tabular-nums text-slate-600">
+                  {entry.inputTokens}
+                </td>
+                <td className="px-5 py-3.5 text-right tabular-nums text-slate-600">
+                  {entry.outputTokens}
+                </td>
+                <td className="px-5 py-3.5 text-right font-medium tabular-nums text-slate-900">
+                  {entry.cost}
+                </td>
+                <td className="px-5 py-3.5 text-right sm:px-6">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                      STATUS_STYLES[entry.status] ||
+                      'border-slate-200 bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    {entry.status}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-      <div className="mt-auto border-t border-slate-100 px-5 py-3">
+      <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-3 sm:px-6">
         <p className="text-xs text-slate-500">
-          Placeholder records shown until live estimates are connected.
+          All rows above are static sample entries — no live backend or AI API
+          is connected.
         </p>
       </div>
     </section>
