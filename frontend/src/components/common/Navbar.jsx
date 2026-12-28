@@ -1,53 +1,13 @@
-import { useLocation } from 'react-router-dom'
-import { Menu } from 'lucide-react'
-
-const ROUTE_TITLES = {
-  '/': {
-    title: 'Dashboard',
-    subtitle: 'AI spending overview and demonstration metrics',
-  },
-  '/dashboard': {
-    title: 'Dashboard',
-    subtitle: 'AI spending overview and demonstration metrics',
-  },
-  '/calculator': {
-    title: 'Workload Calculator',
-    subtitle: 'Estimate token volume and monthly LLM costs',
-  },
-  '/models': {
-    title: 'Model Comparison',
-    subtitle: 'Compare pricing across LLM providers',
-  },
-  '/optimization': {
-    title: 'Optimization',
-    subtitle: 'Identify opportunities to lower token spend',
-  },
-  '/reports': {
-    title: 'Reports',
-    subtitle: 'Review and export saved cost summaries',
-  },
-  '/settings': {
-    title: 'Settings',
-    subtitle: 'Manage application preferences',
-  },
-  '/landing': {
-    title: 'Landing Page',
-    subtitle: 'Public product introduction for TokenPilot',
-  },
-}
+import { Bell, Menu, Search } from 'lucide-react'
 
 /**
- * Top navigation bar shared across all pages inside the application shell.
+ * Top navigation bar receiving page metadata and mobile menu handler via props.
+ * Search input and notification button are visual-only placeholders in Phase 2.
  */
-function Navbar({ onMenuClick }) {
-  const location = useLocation()
-  const pageInfo = ROUTE_TITLES[location.pathname] || {
-    title: 'TokenPilot',
-    subtitle: 'LLM cost management workspace',
-  }
-
+function Navbar({ title, subtitle, onMenuClick }) {
   return (
-    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+      {/* Left side: Mobile menu toggle + Page title */}
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
@@ -60,26 +20,57 @@ function Navbar({ onMenuClick }) {
 
         <div className="min-w-0">
           <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
-            {pageInfo.title}
+            {title}
           </h1>
-          <p className="hidden truncate text-xs text-slate-500 sm:block">
-            {pageInfo.subtitle}
-          </p>
+          {subtitle && (
+            <p className="hidden truncate text-xs text-slate-500 sm:block">
+              {subtitle}
+            </p>
+          )}
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
-        <span className="hidden rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 sm:inline-flex">
-          Sample Data
+      {/* Right side: Visual search, notifications, and profile */}
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <label className="relative hidden md:block">
+          <span className="sr-only">Search workloads or models (visual only)</span>
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            placeholder="Search models, reports..."
+            readOnly
+            aria-label="Search (visual placeholder)"
+            className="h-9 w-56 rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-xs text-slate-700 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none lg:w-64"
+          />
+        </label>
+
+        <span className="hidden rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 sm:inline-flex">
+          Demo Data
         </span>
 
-        <div className="flex items-center gap-2.5 border-l border-slate-200 pl-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+        <button
+          type="button"
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+          aria-label="Notifications (visual placeholder)"
+          title="Notifications (demo placeholder)"
+        >
+          <Bell className="h-4 w-4" />
+          <span
+            className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-blue-600"
+            aria-hidden="true"
+          />
+        </button>
+
+        <div className="flex items-center gap-2.5 border-l border-slate-200 pl-2 sm:pl-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
             TP
           </div>
-          <div className="hidden leading-tight md:block">
-            <p className="text-xs font-medium text-slate-900">Personal Workspace</p>
-            <p className="text-[11px] text-slate-500">Frontend Preview</p>
+          <div className="hidden leading-tight xl:block">
+            <p className="text-xs font-semibold text-slate-900">Rohit Shinde</p>
+            <p className="text-[11px] text-slate-500">Personal Workspace</p>
           </div>
         </div>
       </div>
