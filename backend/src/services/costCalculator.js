@@ -1,6 +1,6 @@
-import { getModelById } from '../data/modelPricing.js'
+import { Prisma } from '@prisma/client'
 
-const TOKENS_PER_MILLION = 1_000_000
+const TOKENS_PER_MILLION = new Prisma.Decimal(1_000_000)
 
 // Guardrails aligned with the frontend to prevent unsafe integer overflow.
 export const MAX_REQUESTS = 1_000_000_000
@@ -21,10 +21,68 @@ export class HttpError extends Error {
 }
 
 /**
- * Round a floating-point cost/ratio cleanly without hiding tiny non-zero values.
+ * Convert a Prisma Decimal (or numeric value) to a safe finite JS number.
  */
-function roundPrecision(value, decimals = 8) {
-  return Number(value.toFixed(decimals))
+function toSafeDecimal(value, fieldName) {
+  try {
+    const decimal = new Prisma.Decimal(value)
+
+    if (!decimal.isFinite() || decimal.isNegative()) {
+      throw new HttpError(500, `Invalid stored pricing value for ${fieldName}.`)
+    }
+
+    return decimal
+  } catch (error) {
+    if (error instanceof HttpError) {
+      throw error
+    }
+    throw new HttpError(500, `Invalid stored pricing value for ${fieldName}.`)
+  }
+}
+
+/**
+ * Serialize a database AIModel record for API responses.
+ * Includes inputPrice/outputPrice alongside inputPricePerMillion/outputPricePerMillion
+ * so the existing React frontend continues working without changes.
+ */
+export function serializeModel(record) {
+  const inputPriceDec = toSafeDecimal(record.inputPrice, 'inputPrice')
+  const outputPriceDec = toSafeDecimal(record.outputPrice, 'outputPrice')
+
+  const inputPrice = Number(inputPriceDec.toString())
+  const outputPrice = Number(outputPriceDec.toString())
+
+  if (!Number.isFinite(inputPrice) || !Number.isFinite(outputPrice)) {
+    throw new HttpError(500, 'Stored model pricing could not be converted safely.')
+  }
+
+  return {
+    id: record.id,
+    name: record.name,
+    provider: record.provider,
+    tier: record.tier,
+    description: record.description,
+    inputPricePerMillion: inputPrice,
+    outputPricePerMillion: outputPrice,
+    inputPrice,
+    outputPrice,
+    isActive: record.isActive,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  }
+}
+
+/**
+ * Convert a Prisma.Decimal calculation result cleanly without losing small non-zero costs.
+ */
+function roundDecimal(decimalValue, decimals = 8) {
+  const rounded = Number(decimalValue.toDecimalPlaces(decimals).toString())
+
+  if (!Number.isFinite(rounded)) {
+    throw new HttpError(500, 'Cost calculation produced an invalid number.')
+  }
+
+  return rounded
 }
 
 /**
@@ -57,7 +115,7 @@ function validateNonNegativeInteger(value, fieldName, maxValue) {
 
 /**
  * Validate the request payload for POST /api/calculator/estimate.
- * Throws HttpError (400 or 404) when validation fails.
+ * Database lookup for existence and active status happens in the controller.
  */
 export function validateEstimatePayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
@@ -104,15 +162,6 @@ export function validateEstimatePayload(payload) {
     throw new HttpError(400, 'Validation failed.', errors)
   }
 
-  const normalizedModelId = modelId.trim()
-  const model = getModelById(normalizedModelId)
-
-  if (!model) {
-    throw new HttpError(404, `Unknown modelId: "${normalizedModelId}".`, {
-      modelId: `No pricing entry found for "${normalizedModelId}".`,
-    })
-  }
-
   const totalInputTokens = requests * inputTokens
   const totalOutputTokens = requests * outputTokens
 
@@ -124,7 +173,7 @@ export function validateEstimatePayload(payload) {
   }
 
   return {
-    model,
+    modelId: modelId.trim(),
     requests,
     inputTokens,
     outputTokens,
@@ -132,14 +181,14 @@ export function validateEstimatePayload(payload) {
 }
 
 /**
- * Pure LLM workload cost calculation service.
+ * Pure LLM workload cost calculation service using exact Decimal arithmetic.
  *
  * Formulas:
  * - totalInputTokens  = requests * inputTokens
  * - totalOutputTokens = requests * outputTokens
  * - totalTokens       = totalInputTokens + totalOutputTokens
- * - inputCost         = (requests * inputTokens / 1,000,000) * inputPricePerMillion
- * - outputCost        = (requests * outputTokens / 1,000,000) * outputPricePerMillion
+ * - inputCost         = (requests * inputTokens / 1,000,000) * inputPrice
+ * - outputCost        = (requests * outputTokens / 1,000,000) * outputPrice
  * - totalCost         = inputCost + outputCost
  */
 export function calculateEstimatedCost({
@@ -148,34 +197,47 @@ export function calculateEstimatedCost({
   inputTokens,
   outputTokens,
 }) {
+  const inputPriceDec = toSafeDecimal(model.inputPrice, 'inputPrice')
+  const outputPriceDec = toSafeDecimal(model.outputPrice, 'outputPrice')
+
   const totalInputTokens = requests * inputTokens
   const totalOutputTokens = requests * outputTokens
   const totalTokens = totalInputTokens + totalOutputTokens
 
-  const inputCost =
-    (requests * inputTokens / TOKENS_PER_MILLION) * model.inputPricePerMillion
-  const outputCost =
-    (requests * outputTokens / TOKENS_PER_MILLION) * model.outputPricePerMillion
-  const totalCost = inputCost + outputCost
+  const requestsDec = new Prisma.Decimal(requests)
+  const inputCostDec = requestsDec
+    .mul(inputTokens)
+    .div(TOKENS_PER_MILLION)
+    .mul(inputPriceDec)
+  const outputCostDec = requestsDec
+    .mul(outputTokens)
+    .div(TOKENS_PER_MILLION)
+    .mul(outputPriceDec)
+  const totalCostDec = inputCostDec.add(outputCostDec)
 
-  const inputCostShare = totalCost > 0 ? (inputCost / totalCost) * 100 : 0
-  const outputCostShare = totalCost > 0 ? (outputCost / totalCost) * 100 : 0
-  const costPerRequest = requests > 0 ? totalCost / requests : 0
+  const inputCostShareDec = totalCostDec.gt(0)
+    ? inputCostDec.div(totalCostDec).mul(100)
+    : new Prisma.Decimal(0)
+  const outputCostShareDec = totalCostDec.gt(0)
+    ? outputCostDec.div(totalCostDec).mul(100)
+    : new Prisma.Decimal(0)
+  const costPerRequestDec =
+    requests > 0 ? totalCostDec.div(requests) : new Prisma.Decimal(0)
 
   return {
-    model,
+    model: serializeModel(model),
     requests,
     inputTokens,
     outputTokens,
     totalInputTokens,
     totalOutputTokens,
     totalTokens,
-    inputCost: roundPrecision(inputCost),
-    outputCost: roundPrecision(outputCost),
-    totalCost: roundPrecision(totalCost),
-    inputCostShare: roundPrecision(inputCostShare, 2),
-    outputCostShare: roundPrecision(outputCostShare, 2),
-    costPerRequest: roundPrecision(costPerRequest),
+    inputCost: roundDecimal(inputCostDec),
+    outputCost: roundDecimal(outputCostDec),
+    totalCost: roundDecimal(totalCostDec),
+    inputCostShare: roundDecimal(inputCostShareDec, 2),
+    outputCostShare: roundDecimal(outputCostShareDec, 2),
+    costPerRequest: roundDecimal(costPerRequestDec),
     currency: 'USD',
     isIllustrative: true,
   }

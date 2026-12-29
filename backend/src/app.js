@@ -1,6 +1,8 @@
 import express from 'express'
 import cors from 'cors'
+import { Prisma } from '@prisma/client'
 import { env } from './config/env.js'
+import prisma from './config/prisma.js'
 import calculatorRoutes from './routes/calculatorRoutes.js'
 import { HttpError } from './services/costCalculator.js'
 
@@ -46,13 +48,61 @@ app.use((req, res) => {
   })
 })
 
-// Centralized error handler
+// Centralized error handler (maps Prisma errors safely without leaking credentials)
 app.use((err, _req, res, _next) => {
   // Handle malformed JSON request bodies from express.json()
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     return res.status(400).json({
       success: false,
       message: 'Invalid JSON payload.',
+    })
+  }
+
+  // Handle database initialization / connectivity errors (never expose DATABASE_URL)
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    console.error('[DB] Initialization error:', err.errorCode || 'CONNECTION_FAILED')
+    return res.status(503).json({
+      success: false,
+      message:
+        'Database connection is currently unavailable. Please verify MySQL is running and try again.',
+    })
+  }
+
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    console.error('[DB] Known request error:', err.code)
+
+    if (err.code === 'P1001' || err.code === 'P1002' || err.code === 'P1017') {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection is currently unavailable. Please try again shortly.',
+      })
+    }
+
+    if (err.code === 'P2021') {
+      return res.status(503).json({
+        success: false,
+        message: 'Database table is missing. Please run Prisma migrations.',
+      })
+    }
+
+    if (err.code === 'P2025') {
+      return res.status(404).json({
+        success: false,
+        message: 'Requested database record was not found.',
+      })
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: 'A database error occurred while processing your request.',
+    })
+  }
+
+  if (err instanceof Prisma.PrismaClientValidationError) {
+    console.error('[DB] Validation error')
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid database query parameters.',
     })
   }
 
@@ -73,11 +123,22 @@ app.use((err, _req, res, _next) => {
   return res.status(statusCode).json(response)
 })
 
-app.listen(env.port, () => {
+const server = app.listen(env.port, () => {
   console.log(`TokenPilot API running on http://localhost:${env.port} (${env.nodeEnv})`)
   console.log(
     `Allowed CORS origins: ${env.allowedOrigins.length > 0 ? env.allowedOrigins.join(', ') : '(none configured)'}`,
   )
 })
+
+async function shutdown(signal) {
+  console.log(`Received ${signal}. Closing HTTP server and Prisma connection...`)
+  server.close(async () => {
+    await prisma.$disconnect()
+    process.exit(0)
+  })
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('SIGTERM', () => shutdown('SIGTERM'))
 
 export default app
