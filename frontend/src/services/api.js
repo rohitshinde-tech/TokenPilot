@@ -8,8 +8,10 @@ const apiBaseUrl = import.meta.env.VITE_API_URL
 const api = axios.create({
   baseURL: apiBaseUrl || 'http://localhost:5000/api',
   timeout: 10000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
+    'X-Requested-With': 'TokenPilot',
   },
 })
 

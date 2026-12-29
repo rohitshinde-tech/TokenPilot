@@ -6,13 +6,17 @@ import {
   Routes,
   useLocation,
 } from 'react-router-dom'
+import ProtectedRoute from './components/auth/ProtectedRoute'
 import Navbar from './components/common/Navbar'
 import Sidebar from './components/common/Sidebar'
+import { AuthProvider } from './context/AuthContext'
 import Calculator from './pages/Calculator'
 import Dashboard from './pages/Dashboard'
 import LandingPage from './pages/LandingPage'
+import Login from './pages/Login'
 import ModelComparison from './pages/ModelComparison'
 import Optimization from './pages/Optimization'
+import Register from './pages/Register'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
 import './App.css'
@@ -53,8 +57,7 @@ const ROUTE_METADATA = {
 }
 
 /**
- * Shared application layout shell wrapping every page route.
- * Owns mobile sidebar state and passes route title/subtitle props to Navbar.
+ * Shared application layout shell wrapping workspace page routes.
  */
 function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -84,7 +87,14 @@ function AppLayout() {
             <Route path="/models" element={<ModelComparison />} />
             <Route path="/optimization" element={<Optimization />} />
             <Route path="/reports" element={<Reports />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <Settings />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/landing" element={<LandingPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -96,9 +106,15 @@ function AppLayout() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <AppLayout />
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="*" element={<AppLayout />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
 

@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client'
 import { env } from './config/env.js'
 import prisma from './config/prisma.js'
 import calculatorRoutes from './routes/calculatorRoutes.js'
+import authRoutes from './routes/authRoutes.js'
 import { HttpError } from './services/costCalculator.js'
 
 const app = express()
@@ -21,8 +22,9 @@ const corsOptions = {
 
     return callback(new HttpError(403, `Origin not allowed by CORS: ${origin}`))
   },
+  credentials: true,
   methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }
 
 // Global middleware
@@ -38,6 +40,7 @@ app.get('/api/health', (_req, res) => {
 })
 
 // Feature routes
+app.use('/api', authRoutes)
 app.use('/api', calculatorRoutes)
 
 // 404 handler for unknown routes
@@ -82,6 +85,13 @@ app.use((err, _req, res, _next) => {
       return res.status(503).json({
         success: false,
         message: 'Database table is missing. Please run Prisma migrations.',
+      })
+    }
+
+    if (err.code === 'P2002') {
+      return res.status(409).json({
+        success: false,
+        message: 'A record with this unique value already exists.',
       })
     }
 
