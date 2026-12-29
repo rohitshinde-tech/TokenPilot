@@ -1,4 +1,4 @@
-import { AlertCircle, Calculator, RotateCcw } from 'lucide-react'
+import { AlertCircle, Calculator, Loader2, RotateCcw } from 'lucide-react'
 import Button from '../common/Button'
 import ModelSelector from './ModelSelector'
 
@@ -61,10 +61,13 @@ function CalculatorForm({
   values,
   errors,
   models,
+  isLoadingModels = false,
+  isCalculating = false,
   onFieldChange,
   onSubmit,
   onReset,
 }) {
+  const canSubmit = !isLoadingModels && !isCalculating && models.length > 0
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
       <div className="border-b border-slate-100 pb-4">
@@ -117,17 +120,34 @@ function CalculatorForm({
           value={values.modelId}
           onChange={onFieldChange}
           error={errors.modelId}
+          isLoading={isLoadingModels}
+          disabled={isCalculating}
         />
 
         <div className="flex flex-col gap-2.5 border-t border-slate-100 pt-5 sm:flex-row">
-          <Button type="submit" variant="primary" className="flex-1">
-            <Calculator className="h-4 w-4" />
-            Calculate Cost
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!canSubmit}
+            className="flex-1"
+          >
+            {isCalculating ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Calculating...
+              </>
+            ) : (
+              <>
+                <Calculator className="h-4 w-4" />
+                Calculate Cost
+              </>
+            )}
           </Button>
           <Button
             type="button"
             variant="secondary"
             onClick={onReset}
+            disabled={isLoadingModels || isCalculating}
             className="sm:w-auto"
           >
             <RotateCcw className="h-4 w-4" />

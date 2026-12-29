@@ -3,8 +3,16 @@ import { AlertCircle, ChevronDown } from 'lucide-react'
 /**
  * Controlled dropdown for selecting an AI model and viewing its illustrative rates.
  */
-function ModelSelector({ models, value, onChange, error }) {
+function ModelSelector({
+  models,
+  value,
+  onChange,
+  error,
+  isLoading = false,
+  disabled = false,
+}) {
   const selectedModel = models.find((model) => model.id === value)
+  const isDisabled = disabled || isLoading || models.length === 0
 
   return (
     <div className="space-y-2.5">
@@ -26,15 +34,22 @@ function ModelSelector({ models, value, onChange, error }) {
           name="modelId"
           value={value}
           onChange={onChange}
+          disabled={isDisabled}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'calculator-model-error' : undefined}
-          className={`h-11 w-full appearance-none rounded-lg border bg-white pr-10 pl-3.5 text-sm font-medium text-slate-900 transition-colors focus:outline-none focus:ring-2 ${
+          className={`h-11 w-full appearance-none rounded-lg border bg-white pr-10 pl-3.5 text-sm font-medium text-slate-900 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 ${
             error
               ? 'border-rose-300 focus:border-rose-500 focus:ring-rose-500/20'
               : 'border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-blue-500/20'
           }`}
         >
-          <option value="">Select an AI model...</option>
+          <option value="">
+            {isLoading
+              ? 'Loading models from API...'
+              : models.length === 0
+                ? 'No models available'
+                : 'Select an AI model...'}
+          </option>
           {models.map((model) => (
             <option key={model.id} value={model.id}>
               {model.name} ({model.provider}) — ${model.inputPricePerMillion.toFixed(2)} in / ${model.outputPricePerMillion.toFixed(2)} out

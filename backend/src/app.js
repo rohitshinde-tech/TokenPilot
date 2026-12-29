@@ -2,11 +2,29 @@ import express from 'express'
 import cors from 'cors'
 import { env } from './config/env.js'
 import calculatorRoutes from './routes/calculatorRoutes.js'
+import { HttpError } from './services/costCalculator.js'
 
 const app = express()
 
+const corsOptions = {
+  origin(origin, callback) {
+    // Allow non-browser requests (e.g. Postman, curl, server-to-server) with no Origin header.
+    if (!origin) {
+      return callback(null, true)
+    }
+
+    if (env.allowedOrigins.includes(origin)) {
+      return callback(null, true)
+    }
+
+    return callback(new HttpError(403, `Origin not allowed by CORS: ${origin}`))
+  },
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type'],
+}
+
 // Global middleware
-app.use(cors({ origin: env.corsOrigin }))
+app.use(cors(corsOptions))
 app.use(express.json())
 
 // Health check endpoint
@@ -57,6 +75,9 @@ app.use((err, _req, res, _next) => {
 
 app.listen(env.port, () => {
   console.log(`TokenPilot API running on http://localhost:${env.port} (${env.nodeEnv})`)
+  console.log(
+    `Allowed CORS origins: ${env.allowedOrigins.length > 0 ? env.allowedOrigins.join(', ') : '(none configured)'}`,
+  )
 })
 
 export default app

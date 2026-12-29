@@ -4,6 +4,7 @@ import {
   Calculator,
   Info,
   Layers,
+  Loader2,
 } from 'lucide-react'
 import {
   formatCompactTokens,
@@ -15,7 +16,23 @@ import {
  * Displays the headline estimated monthly cost and key summary figures.
  * Receives the computed result object from Calculator.jsx via props.
  */
-function CostResult({ result, hasErrors }) {
+function CostResult({ result, hasErrors, isLoading = false }) {
+  if (isLoading && !result) {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+          <Loader2 className="h-5 w-5 animate-spin" />
+        </div>
+        <h2 className="mt-3 text-base font-semibold text-slate-900">
+          Calculating estimate...
+        </h2>
+        <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
+          Sending workload details to the TokenPilot backend API.
+        </p>
+      </section>
+    )
+  }
+
   if (!result) {
     return (
       <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs">
