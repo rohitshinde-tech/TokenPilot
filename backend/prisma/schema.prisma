@@ -7,6 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 // Persistent catalog of illustrative AI model pricing (USD per 1,000,000 tokens).
 // Rates seeded into this table are static sample values, NOT live provider API rates.
 model AIModel {
@@ -22,4 +27,16 @@ model AIModel {
   updatedAt   DateTime @updatedAt
 
   @@index([isActive])
+}
+
+// Persistent user accounts for JWT authentication and role-based authorization.
+// Passwords are stored exclusively as bcrypt hashes — never plaintext.
+model User {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  name      String   @db.VarChar(120)
+  email     String   @unique @db.VarChar(255)
+  password  String   @db.VarChar(255)
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
